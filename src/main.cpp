@@ -588,6 +588,7 @@ Choice Confirm(const std::wstring& instruction, const std::wstring& content, int
     if (FAILED(TaskDialogIndirect(&tc, &btn, nullptr, &ver))) {
         // Respaldo si TaskDialog no está disponible
         std::wstring txt = instruction + L"\n\n" + content;
+        if (!verifyText.empty() && verify && *verify) txt += L"\n\n" + verifyText;  // aquí no hay casilla
         if (riskyCount > 0) txt += T("dlg.fallback.skipcrit");
         btn = Message(txt, MB_OKCANCEL | MB_ICONWARNING) == IDOK ? (riskyCount > 0 ? 101 : 102) : IDCANCEL;
     }
@@ -654,10 +655,19 @@ void DoApplyMode(const std::vector<int>& targets) {
     if (!RequireAdmin()) return;
 
     std::vector<JobItem> items, riskyItems;
-    std::vector<std::wstring> lines;
+    // Deshabilitar no detiene lo que ya está en marcha: se ofrece detenerlo en el mismo paso,
+    // también si el servicio ya estaba Deshabilitado pero sigue activo.
+    std::vector<JobItem> stops, riskyStops;
+    std::vector<std::wstring> lines, stopLines;
     int same = 0;
     for (int ri : targets) {
         const Row& r = g.rows[static_cast<size_t>(ri)];
+        if (mode == StartMode::Disabled && r.info.state != RunState::Unknown && !sg::IsStoppedLike(r.info.state)) {
+            const bool riskyStop = sg::IsRiskyStop(r.info.name) || sg::IsRiskyModeChange(r.info.name, mode);
+            stopLines.push_back(F("line.restore", {CritTag(riskyStop), OpName(OpKind::Stop), r.info.displayName,
+                                                   r.info.name, r.col[COL_STATE]}));
+            (riskyStop ? riskyStops : stops).push_back({OpKind::Stop, r.info.name, r.info.displayName});
+        }
         if (r.info.configOk && r.info.mode == mode) { ++same; continue; }
         JobItem it{OpKind::SetMode, r.info.name, r.info.displayName, mode};
         const bool risky = sg::IsRiskyModeChange(r.info.name, mode);
@@ -665,21 +675,39 @@ void DoApplyMode(const std::vector<int>& targets) {
                                          sg::StartModeLabel(mode, false)}));
         (risky ? riskyItems : items).push_back(it);
     }
-    if (items.empty() && riskyItems.empty()) { Message(T("msg.allsame"), MB_ICONINFORMATION); return; }
+    const int active = static_cast<int>(stops.size() + riskyStops.size());
+    if (items.empty() && riskyItems.empty() && !active) { Message(T("msg.allsame"), MB_ICONINFORMATION); return; }
     const int hidden = HiddenCount(targets);
     std::wstring content = P("dlg.mode.count", static_cast<long long>(items.size() + riskyItems.size()));
     if (same) content += L"\n" + P("dlg.mode.same", same);
     if (hidden) content += L"\n" + P("dlg.hidden", hidden);
-    if (!riskyItems.empty()) content += L"\n\n" + P("dlg.mode.critical", static_cast<long long>(riskyItems.size()));
-    const Choice c = Confirm(F("dlg.mode.title", {sg::StartModeLabel(mode, false)}), content,
-                             static_cast<int>(riskyItems.size()), LimitedList(lines, 40), L"", nullptr);
+    if (active) content += L"\n" + P("dlg.mode.active", active);
+    // Todo crítico activo con cambio de modo está en ambas listas; el que ya estaba
+    // Deshabilitado sólo en la de detenciones. Se cuentan servicios, no operaciones.
+    std::set<std::wstring> riskyNames;
+    for (const auto& it : riskyItems) riskyNames.insert(it.name);
+    for (const auto& it : riskyStops) riskyNames.insert(it.name);
+    const int nRisky = static_cast<int>(riskyNames.size());
+    if (nRisky) content += L"\n\n" + P("dlg.mode.critical", nRisky);
+    std::vector<std::wstring> all = lines;
+    all.insert(all.end(), stopLines.begin(), stopLines.end());
+    bool stopToo = active > 0;
+    const Choice c = Confirm(F("dlg.mode.title", {sg::StartModeLabel(mode, false)}), content, nRisky,
+                             LimitedList(all, 40), active ? T("dlg.mode.stop") : L"", active ? &stopToo : nullptr);
     if (c == Choice::Cancel) return;
-    for (const auto& l : lines) Log(F("log.plan", {l}));
-    if (c == Choice::All) items.insert(items.end(), riskyItems.begin(), riskyItems.end());
-    else if (!riskyItems.empty()) Log(P("log.skippedcrit", static_cast<long long>(riskyItems.size())));
+    for (const auto& l : (stopToo ? all : lines)) Log(F("log.plan", {l}));
+    if (c == Choice::All) {
+        items.insert(items.end(), riskyItems.begin(), riskyItems.end());
+        stops.insert(stops.end(), riskyStops.begin(), riskyStops.end());
+    } else if (nRisky) {
+        Log(P("log.skippedcrit", nRisky));
+    }
+    // Primero todos los tipos de inicio y después las detenciones: así nada los vuelve a arrancar.
+    if (stopToo) items.insert(items.end(), stops.begin(), stops.end());
     if (items.empty()) { Log(T("log.nothing")); return; }
     Job job;
     job.title = F("job.mode", {sg::StartModeLabel(mode, false)});
+    job.skipCriticalDependents = c != Choice::All;
     job.items = std::move(items);
     RunJob(std::move(job));
 }

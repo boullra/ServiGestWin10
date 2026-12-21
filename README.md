@@ -1,4 +1,4 @@
-# ServiGestWin10 1.1.1 — Gestor masivo de servicios de Windows
+# ServiGestWin10 1.2.0 — Gestor masivo de servicios de Windows
 
 Aplicación nativa de Windows (C++17 + API Win32, sin dependencias externas, un único `.exe`
 estático de ~555 KB) para listar, configurar, iniciar y detener servicios **por lotes**, y para
@@ -20,6 +20,8 @@ guardar y restaurar el estado completo de los servicios mediante un archivo CSV.
 4. Acciones sobre los **marcados**:
    * **Tipo de inicio** + **Aplicar a marcados**: Automático, Automático (inicio retrasado), Manual
      o Deshabilitado. Para aplicarlo a los *no marcados*: pulsa *Invertir marcas* y luego aplica.
+     Al deshabilitar servicios activos, una casilla (marcada de entrada) permite detenerlos también,
+     junto con los que dependen de ellos; vale igualmente para los que ya estaban deshabilitados.
    * **Iniciar / Detener / Reiniciar marcados**. Al detener se puede detener también a los dependientes.
    * El clic derecho sobre filas seleccionadas ofrece las mismas acciones sobre la selección.
 5. **Guardar estado...** (Ctrl+S): guarda *todos* los servicios con su tipo de inicio y estado.
@@ -148,10 +150,11 @@ Estructura:
 | Prueba | Dónde | Resultado |
 |---|---|---|
 | 514 tests unitarios (CSV, UTF-8/ANSI, tablas, plan de restauración, motor i18n, coherencia de los 4 idiomas, etiquetas de cada idioma reconocidas al leer CSV) | Linux (con sanitizers) y como `.exe` de Windows | OK |
-| `check_i18n.py`: 273 claves, 214 usadas en el código, mismas claves y marcadores en los 4 idiomas | Linux | OK |
+| `check_i18n.py`: 276 claves, 216 usadas en el código, mismas claves y marcadores en los 4 idiomas | Linux | OK |
 | Compilación sin avisos (`-Wall -Wextra`), con build.sh y con CMake | MinGW-w64 GCC 13 | OK |
 | Exportar, simular, aplicar y restaurar (el estado final queda idéntico al original) | Wine 9 | OK |
 | Restaurar con `Disabled` servicios en ejecución (también si ya estaban deshabilitados): quedan detenidos | Wine 9 | OK |
+| Deshabilitar servicios activos desde la interfaz, con y sin la casilla de detener, y omitiendo un crítico | Wine 9 | OK |
 | Interfaz: marcar, filtrar, cambiar el tipo de inicio, iniciar, detener, diálogo de críticos, guardar, restaurar | Wine 9 | OK |
 | Listado real (300 servicios, nombres y descripciones en español, desencadenadores, instancias por usuario), filas rojas, casilla de cabecera, columna de notas | **Tu Windows 10** | OK |
 | Interfaz en los 4 idiomas, cambio de idioma en caliente, preferencia recordada, detección del idioma de Windows, CLI traducida, CSV guardado en un idioma y restaurado en otro | Wine 9 | OK |
