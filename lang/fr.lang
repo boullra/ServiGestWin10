@@ -213,6 +213,7 @@ err.filetoobig = fichier trop volumineux
 # ---- Plan de restauration
 plan.note.instance = {0} → {1} (instance par utilisateur)
 plan.note.disabledrunning = {0} : était en cours d'exécution mais son type enregistré est Désactivé ; il ne sera pas démarré.
+plan.note.disabledstop = {0} : le fichier le définit sur Désactivé et il est actif ; le plan prévoit de l'arrêter.
 
 # ---- Boîtes de dialogue
 dlg.continue = Continuer

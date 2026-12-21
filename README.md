@@ -1,4 +1,4 @@
-# ServiGestWin10 1.1.0 — Gestor masivo de servicios de Windows
+# ServiGestWin10 1.1.1 — Gestor masivo de servicios de Windows
 
 Aplicación nativa de Windows (C++17 + API Win32, sin dependencias externas, un único `.exe`
 estático de ~555 KB) para listar, configurar, iniciar y detener servicios **por lotes**, y para
@@ -106,6 +106,10 @@ ServiceName;DisplayName;StartType;State;StartTypeLabel;StateLabel
   "Automatique (début différé)" o "自动(延迟启动)") y archivos guardados por Excel en ANSI. Los servicios del archivo que
   no existen en el equipo se informan y se ignoran. Los que existen en el equipo pero no en el archivo
   no se tocan.
+* **`Disabled` implica detenido**: si el archivo pide `Disabled` y el servicio está activo, la
+  restauración también lo detiene, aunque `State` diga `Running` o esté vacío. Windows no detiene un
+  servicio al deshabilitarlo (sólo impide los arranques futuros). La detención aparece en el resumen
+  antes de aplicar. En los críticos, omitir el cambio omite también la detención.
 
 ## Línea de comandos (desde una consola de administrador)
 
@@ -136,17 +140,18 @@ Estructura:
 | `src/main.cpp` | Interfaz gráfica y línea de comandos (sin textos fijos: todo pasa por `T()`, `F()`, `P()`) |
 | `lang/*.lang` | Archivos de recursos de idioma |
 | `tools/check_i18n.py` | Comprobación de coherencia de los idiomas |
-| `tests/test_core.cpp` | 415 comprobaciones |
+| `tests/test_core.cpp` | 514 comprobaciones |
 | `res/` | Manifiesto, icono, versión e idiomas incrustados |
 
 ## Qué se ha probado y qué no
 
 | Prueba | Dónde | Resultado |
 |---|---|---|
-| 415 tests unitarios (CSV, UTF-8/ANSI, tablas, plan de restauración, motor i18n, coherencia de los 4 idiomas, etiquetas de cada idioma reconocidas al leer CSV) | Linux (con sanitizers) y como `.exe` de Windows | OK |
-| `check_i18n.py`: 272 claves, 213 usadas en el código, mismas claves y marcadores en los 4 idiomas | Linux | OK |
+| 514 tests unitarios (CSV, UTF-8/ANSI, tablas, plan de restauración, motor i18n, coherencia de los 4 idiomas, etiquetas de cada idioma reconocidas al leer CSV) | Linux (con sanitizers) y como `.exe` de Windows | OK |
+| `check_i18n.py`: 273 claves, 214 usadas en el código, mismas claves y marcadores en los 4 idiomas | Linux | OK |
 | Compilación sin avisos (`-Wall -Wextra`), con build.sh y con CMake | MinGW-w64 GCC 13 | OK |
 | Exportar, simular, aplicar y restaurar (el estado final queda idéntico al original) | Wine 9 | OK |
+| Restaurar con `Disabled` servicios en ejecución (también si ya estaban deshabilitados): quedan detenidos | Wine 9 | OK |
 | Interfaz: marcar, filtrar, cambiar el tipo de inicio, iniciar, detener, diálogo de críticos, guardar, restaurar | Wine 9 | OK |
 | Listado real (300 servicios, nombres y descripciones en español, desencadenadores, instancias por usuario), filas rojas, casilla de cabecera, columna de notas | **Tu Windows 10** | OK |
 | Interfaz en los 4 idiomas, cambio de idioma en caliente, preferencia recordada, detección del idioma de Windows, CLI traducida, CSV guardado en un idioma y restaurado en otro | Wine 9 | OK |

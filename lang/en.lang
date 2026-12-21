@@ -217,6 +217,7 @@ err.filetoobig = file too large
 # ---- Restore plan
 plan.note.instance = {0} → {1} (per-user instance)
 plan.note.disabledrunning = {0}: was running but its saved startup type is Disabled; it will not be started.
+plan.note.disabledstop = {0}: the file sets it to Disabled and it is active; the plan includes stopping it.
 
 # ---- Dialogs
 dlg.continue = Continue

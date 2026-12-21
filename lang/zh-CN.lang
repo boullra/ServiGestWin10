@@ -213,6 +213,7 @@ err.filetoobig = 文件过大
 # ---- 还原计划
 plan.note.instance = {0} → {1}（每用户实例）
 plan.note.disabledrunning = {0}：原先正在运行，但保存的启动类型为禁用；不会启动它。
+plan.note.disabledstop = {0}：文件将其设为禁用，但它正处于活动状态；计划中包含停止该服务。
 
 # ---- 对话框
 dlg.continue = 继续
