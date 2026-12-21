@@ -177,9 +177,9 @@ static void TestPlan() {
         if (op.risky) ++risky;
     }
     CHECK(modes == 3);   // Spooler, RpcSs, CDPUserSvc
-    CHECK(stops == 2);   // BITS, EventLog
+    CHECK(stops == 3);   // BITS, RpcSs (pedido Deshabilitado), EventLog
     CHECK(starts == 1);  // Spooler
-    CHECK(risky == 2);   // RpcSs->Deshabilitado, detener EventLog
+    CHECK(risky == 3);   // RpcSs->Deshabilitado, detener RpcSs, detener EventLog
     bool mapped = false;
     for (const auto& op : p.ops)
         if (op.name == L"CDPUserSvc_aaaa11" && op.kind == OpKind::SetMode) mapped = true;
@@ -191,6 +191,37 @@ static void TestPlan() {
     RestorePlan p2 = BuildRestorePlan(saved2, cur2);
     CHECK(p2.ops.size() == 1 && p2.ops[0].kind == OpKind::SetMode);
     CHECK(!p2.notes.empty());
+
+    // Regresión: Deshabilitado en el archivo => nunca debe quedar en ejecución
+    auto count = [](const RestorePlan& rp, OpKind k) {
+        int n = 0;
+        for (const auto& op : rp.ops) n += op.kind == k;
+        return n;
+    };
+    const RunState savedStates[] = {RunState::Running, RunState::Stopped, RunState::Paused, RunState::Unknown};
+    const StartMode curModes[] = {StartMode::Automatic, StartMode::AutomaticDelayed, StartMode::Manual, StartMode::Disabled};
+    for (RunState ss : savedStates) {
+        for (StartMode cm : curModes) {
+            const RestorePlan r = BuildRestorePlan({{L"Fax", L"", StartMode::Disabled, ss}},
+                                                   {{L"Fax", L"Fax", cm, RunState::Running}});
+            CHECK(count(r, OpKind::Stop) == 1);
+            CHECK(count(r, OpKind::Start) == 0);
+            CHECK(count(r, OpKind::SetMode) == (cm == StartMode::Disabled ? 0 : 1));
+            CHECK(r.ops.back().kind == OpKind::Stop && !r.ops.back().risky);
+            CHECK(r.notes.empty() == (ss == RunState::Stopped));
+            CHECK(r.unchanged == 0);
+        }
+    }
+    // Ya deshabilitado y detenido: nada que hacer
+    CHECK(BuildRestorePlan({{L"Fax", L"", StartMode::Disabled, RunState::Stopped}},
+                           {{L"Fax", L"Fax", StartMode::Disabled, RunState::Stopped}}).ops.empty());
+    // Sin tipo de inicio en el archivo no se deduce ninguna detención
+    CHECK(BuildRestorePlan({{L"Fax", L"", StartMode::Unknown, RunState::Running}},
+                           {{L"Fax", L"Fax", StartMode::Disabled, RunState::Running}}).ops.empty());
+    // Crítico con inicio Manual: si se omite deshabilitarlo, se omite también detenerlo
+    const RestorePlan pc = BuildRestorePlan({{L"TrustedInstaller", L"", StartMode::Disabled, RunState::Running}},
+                                            {{L"TrustedInstaller", L"TI", StartMode::Manual, RunState::Running}});
+    CHECK(pc.ops.size() == 2 && pc.ops[0].risky && pc.ops[1].risky);
 }
 
 // ------------------------------------------------------------ i18n

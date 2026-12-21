@@ -368,7 +368,19 @@ RestorePlan BuildRestorePlan(const std::vector<SavedService>& saved,
             finalMode = s.mode;
             changed = true;
         }
-        if (IsRunningLike(s.state) && IsStoppedLike(c.state)) {
+        const bool active = !IsStoppedLike(c.state) && c.state != RunState::Unknown;
+        if (s.mode == StartMode::Disabled && active) {
+            // Cambiar el tipo de inicio a Deshabilitado no detiene un servicio que ya está en
+            // marcha: Windows sólo impide los arranques futuros. Si el archivo lo pide
+            // Deshabilitado, se detiene siempre, diga lo que diga la columna State (al editar el
+            // CSV es habitual cambiar sólo StartType) y aunque ya estuviera Deshabilitado.
+            // En un crítico, si se omite el cambio de modo se omite también la detención.
+            if (!IsStoppedLike(s.state)) plan.notes.push_back(F("plan.note.disabledstop", {c.name}));
+            stops.push_back(PlannedOp{OpKind::Stop, c.name, c.displayName, StartMode::Unknown,
+                                      IsRiskyStop(c.name) || IsRiskyModeChange(c.name, StartMode::Disabled),
+                                      RunStateLabel(c.state) + L" \u2192 " + RunStateLabel(RunState::Stopped)});
+            changed = true;
+        } else if (IsRunningLike(s.state) && IsStoppedLike(c.state)) {
             if (finalMode == StartMode::Disabled) {
                 plan.notes.push_back(F("plan.note.disabledrunning", {c.name}));
             } else {
@@ -376,7 +388,7 @@ RestorePlan BuildRestorePlan(const std::vector<SavedService>& saved,
                                            RunStateLabel(RunState::Stopped) + L" \u2192 " + RunStateLabel(RunState::Running)});
                 changed = true;
             }
-        } else if (IsStoppedLike(s.state) && !IsStoppedLike(c.state) && c.state != RunState::Unknown) {
+        } else if (IsStoppedLike(s.state) && active) {
             stops.push_back(PlannedOp{OpKind::Stop, c.name, c.displayName, StartMode::Unknown,
                                       IsRiskyStop(c.name), RunStateLabel(RunState::Running) + L" \u2192 " + RunStateLabel(RunState::Stopped)});
             changed = true;

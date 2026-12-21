@@ -212,6 +212,7 @@ err.filetoobig = archivo demasiado grande
 # ---- Plan de restauración
 plan.note.instance = {0} → {1} (instancia por usuario)
 plan.note.disabledrunning = {0}: estaba en ejecución pero su modo guardado es Deshabilitado; no se inicia.
+plan.note.disabledstop = {0}: el archivo lo pide Deshabilitado y está activo; el plan incluye detenerlo.
 
 # ---- Diálogos
 dlg.continue = Continuar
